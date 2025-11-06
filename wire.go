@@ -10,6 +10,9 @@ import (
 	"scheduler-service/scheduler"
 	"scheduler-service/scheduler/example"
 	"scheduler-service/scheduler/example/activity"
+	"scheduler-service/workers"
+
+	schWorker "scheduler-service/workers/scheduler"
 
 	"github.com/google/wire"
 )
@@ -40,6 +43,17 @@ var domains = wire.NewSet(
 	exampleDomain,
 )
 
+// Workers
+var schedulerWorker = wire.NewSet(
+	schWorker.New,
+)
+
+var workersDomains = wire.NewSet(
+	wire.Struct(new(workers.Workers), "*"),
+	schedulerWorker,
+	workers.New,
+)
+
 func InitializeSchedulers(ctx context.Context) *scheduler.Scheduler {
 	wire.Build(
 		// configurations
@@ -48,6 +62,8 @@ func InitializeSchedulers(ctx context.Context) *scheduler.Scheduler {
 		infrastructures,
 		// External domain
 		// extDomains,
+		// workers
+		workersDomains,
 		// domains
 		domains,
 		// schedulers

@@ -7,6 +7,7 @@ import (
 	"scheduler-service/scheduler"
 	"scheduler-service/scheduler/example/activity"
 	"scheduler-service/scheduler/example/workflow"
+	"scheduler-service/workers"
 
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
@@ -14,8 +15,15 @@ import (
 )
 
 type ExampleScheduler struct {
-	w  worker.Worker
-	sh client.ScheduleHandle
+	works workers.IWorker
+	sh    client.ScheduleHandle
+	exam  activity.ExampleActivity
+}
+
+// Register implements scheduler.IScheduler.
+func (s *ExampleScheduler) Register(w worker.Worker) {
+	w.RegisterWorkflow(workflow.BackupWorkflow)
+	w.RegisterActivity(s.exam.BackupActivity)
 }
 
 func (s *ExampleScheduler) Run(ctx context.Context, sc client.ScheduleClient) {
@@ -25,6 +33,7 @@ func (s *ExampleScheduler) Run(ctx context.Context, sc client.ScheduleClient) {
 			CronExpressions: []string{"* * * * *"},
 		},
 		Action: &client.ScheduleWorkflowAction{
+			ID:        "example-scheduler",
 			Workflow:  workflow.BackupWorkflow,
 			TaskQueue: "backup-queue",
 		},
@@ -48,23 +57,11 @@ func (s *ExampleScheduler) Stop(ctx context.Context) {
 			log.Fatalf("Failed to delete schedule: %v", err)
 		}
 	}
-
-	s.w.Stop()
 }
 
-func New(c client.Client, exam activity.ExampleActivity) scheduler.IScheduler {
-	w := worker.New(c, "backup-queue", worker.Options{})
-	w.RegisterWorkflow(workflow.BackupWorkflow)
-	w.RegisterActivity(exam.BackupActivity)
-
-	log.Println("Starting Temporal worker...")
-
-	err := w.Start()
-	if err != nil {
-		log.Fatalf("Failed to run worker: %v", err)
-	}
-
+func New(w workers.IWorker, exam activity.ExampleActivity) scheduler.IScheduler {
 	return &ExampleScheduler{
-		w: w,
+		works: w,
+		exam:  exam,
 	}
 }
